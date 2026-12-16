@@ -35,10 +35,13 @@ disables the eligibility gate.
 
 ## Build and integration
 
-Released image: `ghcr.io/fssrepository/myscoutee-nginx:1.5.0` (Linux amd64).
-The [v1.5.0 release](https://github.com/fssrepository/myscoutee-nginx/releases/tag/v1.5.0)
-records its immutable digest and source commit. Git tags `vX.Y.Z` run the native
-tests before publishing the image and its GitHub Release.
+Released image: `ghcr.io/fssrepository/myscoutee-nginx:1.5.1` (Linux amd64).
+[GHCR 1.5.1](https://github.com/users/fssrepository/packages/container/myscoutee-nginx/1779061167) pins the image digest. Git tags `vX.Y.Z` trigger the native tests and image publication.
+The `ghcr-publish` environment provides `GHCR_TOKEN` to the publish step.
+The package is shared with the web application. Keep the token in Actions secrets.
+
+Route inventory includes dotted Angular bundle filenames, such as lazy-loaded
+chunks with an additional hash segment.
 
 ```sh
 docker build -t myscoutee-nginx:1.5.1-candidate .

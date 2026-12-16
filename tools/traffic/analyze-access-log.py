@@ -38,51 +38,51 @@ DYNAMIC_IMPORT = re.compile(r'\bimport\(\s*["\']\./([^"\']+\.js)["\']\s*\)')
 SELECTOR = re.compile(r'selectors:\s*\[\s*\[\s*["\']([^"\']+)["\']')
 AUTOMATION = re.compile(r'bot|crawl|spider|headless|censys|python|curl|wget|Go-http', re.I)
 SAFE_ROUTES = {
-    '/': 'Nyitóoldal', '/entry': 'Nyitóoldal', '/index.html': 'Nyitóoldal',
-    '/game': 'Játékoldal', '/home': 'Játékoldal', '/admin': 'Adminfelület',
-    '/operator': 'Operátori felület', '/privacy-policy': 'Adatvédelmi oldal',
-    '/terms': 'Felhasználási feltételek', '/mcp/authorize': 'MCP-engedélyezés',
+    '/': 'Landing page', '/entry': 'Landing page', '/index.html': 'Landing page',
+    '/game': 'Game page', '/home': 'Game page', '/admin': 'Admin console',
+    '/operator': 'Operator console', '/privacy-policy': 'Privacy policy',
+    '/terms': 'Terms of use', '/mcp/authorize': 'MCP authorization',
 }
 LABELS = {
-    'app-demo-bootstrap-selector': 'Demóprofil-választó',
-    'app-home': 'Játékoldal',
-    'app-explanation-popup': 'Magyarázat / útmutató',
-    'app-document-viewer': 'Dokumentumolvasó',
-    'app-activities-popup': 'Aktivitások',
-    'app-profile-editor': 'Profilszerkesztő',
-    'app-profile-view-popup': 'Profil megtekintése',
-    'app-operator-page': 'Operátori felület',
-    'app-admin': 'Adminfelület',
+    'app-demo-bootstrap-selector': 'Demo profile selector',
+    'app-home': 'Game page',
+    'app-explanation-popup': 'Explanation / guide',
+    'app-document-viewer': 'Document viewer',
+    'app-activities-popup': 'Activities',
+    'app-profile-editor': 'Profile editor',
+    'app-profile-view-popup': 'Profile viewer',
+    'app-operator-page': 'Operator console',
+    'app-admin': 'Admin console',
 }
 # These are already loaded on entry or opened automatically. Their download
 # cannot identify the Login, consent, setup or footer button that was pressed.
 STARTUP_SELECTORS = {'app-root', 'app-entry-page', 'app-entry-landing'}
 LIMITS = [
-    'Kérés látható, kattintás és sikeres képernyőmegjelenítés nem bizonyított.',
-    'IP + böngészőjelleg szerinti csoportok; NAT, VPN, IP-váltás és több fül miatt nem személyazonosságok.',
-    'Cache-ből kiszolgált, offline és kizárólag helyi műveleteknek nincs feltétlenül szerveroldali nyoma.',
-    'Az előtöltés-felismerés heurisztika; az ismeretlen / más buildből származó chunkokból nincs felületkövetkeztetés.',
-    'A Firebase/Google saját hosztjaira menő kérések nem szerepelnek ebben az nginx-naplóban.',
+    'A request alone cannot confirm a click or a successful screen render.',
+    'Groups use IP and browser characteristics. NAT, VPNs, IP changes and multiple tabs prevent reliable identification.',
+    'Cached, offline and local actions can leave no trace on the server.',
+    'Preload detection is heuristic. Unknown chunks and chunks from other builds do not identify screens.',
+    'This nginx log excludes requests to Firebase and Google hosts.',
 ]
 COVERAGE = [
-    {'action': 'Ideiglenes landing-debug', 'signal': 'POST /__landing-debug, külön nginx-fájlból',
-     'limit': 'Kliensjelzés, nem emberazonosítás. 15 másodperces csomagok az első percben; korai távozáskor best-effort küldés.'},
-    {'action': 'More article / további cikkek', 'signal': 'GET /api/landing/articles',
-     'limit': 'A cikklista megnyitása vagy lapozása valószínű; konkrét cikk elolvasása nem bizonyított.'},
-    {'action': 'Konkrét cikk megnyitása', 'signal': 'Nincs egyedi, megbízható kérés',
-     'limit': 'Az eagerDetail már a kliensen van; egy kép letöltése önmagában nem bizonyít cikknyitást.'},
-    {'action': 'Lábléc: Rólunk / Partnerek / Országok / Hibajelentés',
-     'signal': 'Nincs egyedi kérés', 'limit': 'Helyi popupállapotot váltanak; a kód és a tartalom már betöltött.'},
-    {'action': 'Belépés gomb / Firebase ablak', 'signal': 'Önmagában nem azonosítható',
-     'limit': 'A belépési popup a nyitóoldal chunkjában van. Firebase-konfiguráció induláskor is betöltődik.'},
-    {'action': 'Belépés feldolgozása', 'signal': 'POST /api/auth/session/login',
-     'limit': 'A HTTP státusz látható; a válasz törzse és a belépési mód nem. A 2xx nem bizonyít UI-sikert.'},
-    {'action': 'Demó / Explore', 'signal': 'GET /api/auth/demo-users vagy önálló lazy modul',
-     'limit': 'A lista lekérése erős közvetett jel; a modul önmagában előtöltés is lehet.'},
-    {'action': 'Adatvédelem / Feltételek a láblécből', 'signal': 'Dokumentumkérés esetenként látható',
-     'limit': 'A tartalom előre vagy automatikusan is betöltődhet; a lábléc adott gombja nem azonosítható.'},
-    {'action': 'Külső böngésző megnyitása', 'signal': 'Azonos IP-n új, nem WebView böngésző + dokumentumkérés',
-     'limit': 'Csak lehetséges átadás; közös IP-n más látogató is lehet. A gombnyomás nem látható.'},
+    {'action': 'Temporary landing diagnostics', 'signal': 'POST /__landing-debug in a separate nginx log',
+     'limit': 'Client reports cannot identify people. Reports arrive every 15 seconds for the first minute, with a best-effort send on early exit.'},
+    {'action': 'More articles', 'signal': 'GET /api/landing/articles',
+     'limit': 'Opening the article list or changing pages is likely. Reading a specific article remains unconfirmed.'},
+    {'action': 'Opening a specific article', 'signal': 'No reliable unique request',
+     'limit': 'The client already has eagerDetail. An image request alone cannot confirm an article was opened.'},
+    {'action': 'Footer links for About, Partners, Countries and Report a bug',
+     'signal': 'No unique request', 'limit': 'They change local popup state. The code and content are already loaded.'},
+    {'action': 'Login button or Firebase dialog', 'signal': 'No independent signal',
+     'limit': 'The landing page chunk includes the login popup. Firebase configuration also loads at startup.'},
+    {'action': 'Login processing', 'signal': 'POST /api/auth/session/login',
+     'limit': 'Only HTTP status is visible. The response body and login method are hidden. A 2xx response cannot confirm UI success.'},
+    {'action': 'Demo / Explore', 'signal': 'GET /api/auth/demo-users or a separate lazy module',
+     'limit': 'The list request is strong indirect evidence. The module alone could be a preload.'},
+    {'action': 'Privacy or terms from the footer', 'signal': 'A document request may appear',
+     'limit': 'Content can load automatically or in advance. The request cannot identify a specific footer button.'},
+    {'action': 'Opening an external browser', 'signal': 'A new non-WebView browser requests a document from the same IP',
+     'limit': 'A handoff is possible. Another visitor could share the IP. The button press is invisible.'},
 ]
 
 DEBUG_MARKS = set(('bootstrap.ready bootstrap.failed route.ready landing.rendered landing.content.failed '
@@ -268,9 +268,9 @@ def browser(ua):
     if 'Instagram' in ua:
         return 'Instagram WebView' if '; wv)' in ua else 'Instagram'
     if 'FBAN' in ua or 'FBAV' in ua:
-        return 'Facebook alkalmazás'
+        return 'Facebook app'
     if '; wv)' in ua or 'Version/4.0 Chrome/' in ua:
-        return 'Android WebView (háttérkérés is lehet)'
+        return 'Android WebView (possible background request)'
     if 'Edg/' in ua or 'EdgA/' in ua:
         return 'Edge'
     if 'Chrome/' in ua or 'CriOS/' in ua:
@@ -279,7 +279,7 @@ def browser(ua):
         return 'Firefox'
     if 'Safari/' in ua:
         return 'Safari'
-    return 'Egyéb böngésző'
+    return 'Other browser'
 
 
 def external_browser(ua):
@@ -338,38 +338,38 @@ def event(request, kind, confidence, description, evidence=None):
 def api_event(request):
     debug = request.params.get('debug')
     if request.path == '/__landing-debug' and request.method == 'POST' and request.status == 204 and debug:
-        interaction = ('nincs megfigyelt interakció' if debug['interactionMs'] is None
-                       else f"első interakció +{debug['interactionMs']} ms")
-        item = event(request, 'landing_debug', 'kliensjelzés',
-                     f"Landing +{debug['ms']} ms; látható {debug['visibleMs']} ms; {interaction}; "
-                     f"JS-hibajelzés {debug['errorCount']}; ok: {debug['reason']}.",
+        interaction = ('no interaction observed' if debug['interactionMs'] is None
+                       else f"first interaction +{debug['interactionMs']} ms")
+        item = event(request, 'landing_debug', 'client report',
+                     f"Landing +{debug['ms']} ms, visible for {debug['visibleMs']} ms, {interaction}. "
+                     f"Reported JS errors: {debug['errorCount']}, reason: {debug['reason']}.",
                      f"POST /__landing-debug → 204; {debug['id']}/{debug['seq']}")
         item['debug'] = debug
         return item
     key = (request.method, request.path)
     rules = {
-        ('GET', '/api/landing/content'): ('background', 'megfigyelt', 'Nyitóoldali tartalom lekérése; nem cikknyitási jel.'),
-        ('GET', '/api/deployment/configuration/firebase-config'): ('background', 'megfigyelt', 'Firebase-konfiguráció lekérése; induláskor is történik, nem Belépés-kattintás.'),
-        ('GET', '/api/landing/articles'): ('articles', 'valószínű', 'További cikkek listája / lapozása; a More article felület használatára utal.'),
-        ('GET', '/api/auth/demo-users'): ('demo_selector', 'valószínű', 'Demóprofil-lista lekérése; Explore / demóválasztó használatára utal.'),
-        ('GET', '/api/auth/eligibility'): ('eligibility', 'megfigyelt', 'Helyalapú belépési jogosultság ellenőrzése; nem bizonyít engedélykérést vagy belépést.'),
-        ('POST', '/api/auth/session/login'): ('login', 'megfigyelt', 'Belépési munkamenet-kérés; a mód és a válasz törzse nem látható.'),
-        ('GET', '/api/auth/me'): ('session', 'megfigyelt', 'Munkamenet / profil lekérése; korábbi belépés visszaállítása is lehet.'),
-        ('GET', '/api/auth/me/profile-ext'): ('profile', 'megfigyelt', 'Profiladatok lekérése.'),
-        ('POST', '/api/auth/me/logout'): ('logout', 'megfigyelt', 'Kijelentkezési kérés.'),
-        ('POST', '/api/privacy/consents'): ('consent', 'megfigyelt', 'Adatvédelmi hozzájárulás mentési kérése.'),
-        ('POST', '/api/game-cards/query'): ('game', 'valószínű', 'Játékkártyák lekérése; játékfelület betöltése / frissítése valószínű.'),
+        ('GET', '/api/landing/content'): ('background', 'observed', 'Landing content request. This does not indicate that an article was opened.'),
+        ('GET', '/api/deployment/configuration/firebase-config'): ('background', 'observed', 'Firebase configuration request. This also happens at startup and cannot confirm a login click.'),
+        ('GET', '/api/landing/articles'): ('articles', 'likely', 'Article list or pagination request, suggesting use of More articles.'),
+        ('GET', '/api/auth/demo-users'): ('demo_selector', 'likely', 'Demo profile list request, suggesting use of Explore or the demo selector.'),
+        ('GET', '/api/auth/eligibility'): ('eligibility', 'observed', 'Location eligibility check. It cannot confirm a permission prompt or login.'),
+        ('POST', '/api/auth/session/login'): ('login', 'observed', 'Login session request. The method and response body are hidden.'),
+        ('GET', '/api/auth/me'): ('session', 'observed', 'Session or profile request, possibly restoring an earlier session.'),
+        ('GET', '/api/auth/me/profile-ext'): ('profile', 'observed', 'Profile data request.'),
+        ('POST', '/api/auth/me/logout'): ('logout', 'observed', 'Logout request.'),
+        ('POST', '/api/privacy/consents'): ('consent', 'observed', 'Request to save privacy consent.'),
+        ('POST', '/api/game-cards/query'): ('game', 'likely', 'Game card request, probably loading or refreshing the game screen.'),
     }
     rule = rules.get(key)
     if not rule and request.method == 'GET' and request.path in {
             '/api/help/active', '/api/privacy/active', '/api/terms/active', '/api/explanation/active'}:
-        rule = ('document', 'lehetséges', 'Dokumentum / útmutató lekérése; automatikus előtöltés is lehet, konkrét gomb nem azonosítható.')
+        rule = ('document', 'possible', 'Document or guide request, possibly an automatic preload. It cannot identify a specific button.')
     if not rule:
         return None
     kind, confidence, description = rule
     if not (200 <= request.status < 300 or request.status == 304):
-        confidence = 'megfigyelt'
-        description = 'Sikertelen kérés; a művelet teljesülése nem állítható. ' + description
+        confidence = 'observed'
+        description = 'Request failed. Completion is unconfirmed. ' + description
     details = ', '.join(f'{key}={value}' for key, value in request.params.items() if key != 'trafficSource')
     evidence = f'{request.method} {request.path} → {request.status}' + (f' ({details})' if details else '')
     return event(request, kind, confidence, description, evidence)
@@ -415,9 +415,9 @@ def analyze(requests, catalog, gap_minutes=30):
             in_precache = lambda row: any(start <= row.time <= end for start, end in windows)
             events = []
             if windows:
-                events.append(event(rows[0], 'precache', 'valószínű',
-                                    'Tömeges service-worker előtöltés; az érintett modulok és HTML-fájlok nem kattintási bizonyítékok.',
-                                    f'{len(windows)} előtöltési hullám, legalább 20 különböző manifest-erőforrással/hullám'))
+                events.append(event(rows[0], 'precache', 'likely',
+                                'Bulk service worker preload. The module and HTML requests cannot confirm clicks.',
+                                f'{len(windows)} preload batches with at least 20 distinct manifest resources each'))
             seen_lazy = set()
             for row in rows:
                 api = api_event(row)
@@ -425,12 +425,12 @@ def analyze(requests, catalog, gap_minutes=30):
                     events.append(api)
                 elif row.method == 'GET' and 200 <= row.status < 400:
                     if row.path in SAFE_ROUTES and not in_precache(row):
-                        events.append(event(row, 'page', 'lehetséges',
-                                            f'{SAFE_ROUTES[row.path]} HTML-kérése; navigáció, újratöltés vagy háttérletöltés lehet.'))
+                        events.append(event(row, 'page', 'possible',
+                                    f'HTML request for {SAFE_ROUTES[row.path]}. Possible navigation, reload or background fetch.'))
                     elif row.path in catalog.labels and row.path not in catalog.initial and not in_precache(row) and row.path not in seen_lazy:
                         seen_lazy.add(row.path)
-                        events.append(event(row, 'lazy_surface', 'lehetséges',
-                                            f'{catalog.labels[row.path]} lazy modul betöltése; felületnyitás vagy előtöltés lehet.'))
+                        events.append(event(row, 'lazy_surface', 'possible',
+                                    f'Lazy module loaded for {catalog.labels[row.path]}. Possible screen opening or preload.'))
             # Match only a native browser document against the preceding
             # embedded-browser request on this IP. A bare WebView worker UA
             # is never a native browser. Matching IPs do not establish identity.
@@ -441,8 +441,8 @@ def analyze(requests, catalog, gap_minutes=30):
                     continue
                 previous = bisect_right(embedded[client], row.time) - 1
                 if previous >= 0 and row.time - embedded[client][previous] <= timedelta(minutes=5):
-                    events.append(event(row, 'browser_handoff', 'lehetséges',
-                                        'Külső böngésző dokumentumkérése beágyazott böngésző után, azonos hálózati csoportból; átadás vagy másik látogató lehet.'))
+                    events.append(event(row, 'browser_handoff', 'possible',
+                                'External browser document request after an embedded browser in the same network group. Possible handoff or a different visitor.'))
                     break
             # Collapse identical polling/retry evidence in a short interval,
             # keeping count, last timestamp and HTTP-status differences.
@@ -494,13 +494,13 @@ def traffic_summary(sessions):
     return {'sources': groups, 'sessions': len(sessions),
             'noFurtherActivity': sum(row['noFurtherActivity'] for row in groups.values()),
             'furtherActivity': sum(row['furtherActivity'] for row in groups.values()),
-            'basis': 'access_log', 'note': 'Nincs további látható műveleti kérés ≠ bizonyított kattintáshiány. A háttérletöltés és debugjel nem aktivitás.'}
+            'basis': 'access_log', 'note': 'A lack of further requests does not rule out clicks. Background downloads and debug reports are excluded from activity.'}
 
 
 def render_summary(summary):
-    lines = ['Forgalmi statisztika – access log, debugmérő nélkül',
-             f"Munkamenetcsoportok: {summary['sessions']}; további aktivitás: {summary['furtherActivity']}; további aktivitás nem látszik: {summary['noFurtherActivity']}",
-             'Forrás | csoport | HTML-jel | alkalmazáskérés | további aktivitás | nincs további jel | demó | belépési kérés | cikklista']
+    lines = ['Traffic summary from the access log, excluding debug reports',
+             f"Session groups: {summary['sessions']}, further activity: {summary['furtherActivity']}, no further activity observed: {summary['noFurtherActivity']}",
+             'Source | groups | HTML signal | application requests | further activity | no further signal | demo | login requests | article list']
     for source, values in sorted(summary['sources'].items()):
         lines.append(source + ' | ' + ' | '.join(str(values[key]) for key in ['sessions', 'htmlResponses', 'applicationRequests', 'furtherActivity', 'noFurtherActivity', 'demo', 'login', 'articles']))
     return '\n'.join(lines + [summary['note']]) + '\n'
@@ -516,21 +516,21 @@ def netcup_lines(config_path, since, tail, debug=False):
 
     config_path = Path(config_path)
     if stat.S_IMODE(config_path.stat().st_mode) not in (0o600, 0o400):
-        raise ValueError('Az SSH-konfiguráció jogosultsága 0600 vagy 0400 legyen.')
+        raise ValueError('SSH configuration permissions must be 0600 or 0400.')
     config = {}
     for line in config_path.read_text().splitlines():
         if line.strip() and not line.lstrip().startswith('#'):
             key, value = line.split('=', 1)
             words = shlex.split(value)
             if len(words) != 1:
-                raise ValueError('Érvénytelen mentett SSH-konfiguráció.')
+                raise ValueError('Invalid saved SSH configuration.')
             config[key.strip()] = words[0]
 
     class Pinned(paramiko.MissingHostKeyPolicy):
         def missing_host_key(self, client, hostname, key):
             fingerprint = 'SHA256:' + base64.b64encode(hashlib.sha256(key.asbytes()).digest()).decode().rstrip('=')
             if fingerprint != config['SSH_HOST_FINGERPRINT']:
-                raise ValueError('Eltérő SSH host fingerprint; kapcsolat megszakítva.')
+                raise ValueError('SSH host fingerprint mismatch. Connection aborted.')
 
     client = paramiko.SSHClient()
     client.set_missing_host_key_policy(Pinned())
@@ -562,47 +562,47 @@ def netcup_lines(config_path, since, tail, debug=False):
                     if not index or (row and row.time >= cutoff):
                         yield line
             if channel.recv_exit_status() != 0:
-                raise ValueError('A Netcup nginx-napló olvasása sikertelen.')
+                raise ValueError('Failed to read the Netcup nginx log.')
     except (paramiko.SSHException, TimeoutError):
-        raise OSError('A csak olvasható Netcup-kapcsolat sikertelen.') from None
+        raise OSError('Read-only Netcup connection failed.') from None
     finally:
         client.close()
 
 
 def page_state_label(flags):
     ready = 'complete' if flags & 64 else 'interactive' if flags & 32 else 'loading'
-    prerender = str(bool(flags & 4)) if flags & 128 else 'ismeretlen'
-    activation = str(bool(flags & 8)) if flags & 256 else 'ismeretlen'
+    prerender = str(bool(flags & 4)) if flags & 128 else 'unknown'
+    activation = str(bool(flags & 8)) if flags & 256 else 'unknown'
     return (f"visible={bool(flags & 1)}, focus={bool(flags & 2)}, ready={ready}, "
             f"prerender={prerender}, userActivated={activation}, "
-            f"transientActivation={bool(flags & 16) if flags & 256 else 'ismeretlen'}, "
+            f"transientActivation={bool(flags & 16) if flags & 256 else 'unknown'}, "
             f"wasDiscarded={bool(flags & 512)}, iframe={bool(flags & 1024)}")
 
 
 def render(report, local_timezone):
     zone = ZoneInfo(local_timezone)
     stamp = lambda value: datetime.fromisoformat(value).astimezone(zone).strftime('%Y-%m-%d %H:%M:%S')
-    lines = ['MyScoutee – feltételezhető látogatói műveletek',
-             f"Asset build: {report['assetBuildId'] or 'nincs; csak API / HTML jelek'}",
-             f"Időzóna: {local_timezone}; feldolgozott kérések: {report['parsedRequests']}; automatának tűnő kihagyva: {report['automatedRequests']}"]
-    lines.extend('FIGYELEM: ' + warning for warning in report['warnings'])
+    lines = ['MyScoutee – inferred visitor actions',
+             f"Asset build: {report['assetBuildId'] or 'unavailable, API and HTML signals only'}",
+             f"Time zone: {local_timezone}, requests processed: {report['parsedRequests']}, suspected automated requests skipped: {report['automatedRequests']}"]
+    lines.extend('WARNING: ' + warning for warning in report['warnings'])
     lines += ['', render_summary(report.get('summary') or traffic_summary(report['sessions'])).rstrip()]
     for session in report['sessions']:
         lines += ['', f"[{session['client']}] {', '.join(session['browser'])}",
-                  f"  {stamp(session['first'])} – {stamp(session['last'])}; {session['requestCount']} kérés"]
+                  f"  {stamp(session['first'])} – {stamp(session['last'])}, {session['requestCount']} requests"]
         for item in session['events']:
             count = f" ({item['count']}×)" if item.get('count', 1) > 1 else ''
             lines += [f"  {stamp(item['time'])} [{item['confidence']}] {item['description']}{count}",
-                      f"    Jel: {item['evidence']}"]
+                      f"    Evidence: {item['evidence']}"]
             if item.get('debug'):
                 page = item['debug'].get('page')
                 if page:
-                    purpose = ('nincs jelzés', 'prefetch/preview', 'prerender')[page['context'][0]]
-                    lines.append(f"    HTML-kérés: purpose={purpose}, Sec-Fetch-User={bool(page['context'][1])}; "
-                                 f"navigation={page['navigation']}, delivery={page['delivery'] or 'nincs jelzés'}")
-                    lines.append(f"    Kezdőállapot: {page_state_label(page['initial'])}")
-                    lines.append(f"    Most: {page_state_label(page['state'])}; hidden óta {page['hiddenForMs']} ms")
-                    lines.append(f"    Navigációs időpontok (ms): {json.dumps(page['timing'])}; mérő indulása +{page['offsetMs']} ms")
+                    purpose = ('unknown', 'prefetch/preview', 'prerender')[page['context'][0]]
+                    lines.append(f"    HTML request: purpose={purpose}, Sec-Fetch-User={bool(page['context'][1])}, "
+                                 f"navigation={page['navigation']}, delivery={page['delivery'] or 'unknown'}")
+                    lines.append(f"    Initial state: {page_state_label(page['initial'])}")
+                    lines.append(f"    Current state: {page_state_label(page['state'])}, hidden for {page['hiddenForMs']} ms")
+                    lines.append(f"    Navigation timing (ms): {json.dumps(page['timing'])}, probe started at +{page['offsetMs']} ms")
                     for elapsed, name, flags in page['events']:
                         lines.append(f"    +{elapsed} ms lifecycle {name}: {page_state_label(flags)}")
                 for elapsed, name in item['debug']['marks']:
@@ -615,13 +615,13 @@ def render(report, local_timezone):
                         lines.append(f"      {detail['source']}: {detail['message']}")
                         lines.extend('      ' + frame for frame in detail['stack'])
         if not session['events']:
-            lines.append('  Nincs azonosítható műveleti jel; ebből nem következik, hogy nem kattintott.')
+            lines.append('  No identifiable activity signal. Clicks may still have occurred.')
         if session['unknownJsRequests']:
-            lines.append(f"  {session['unknownJsRequests']} ismeretlen buildhez / scripthez tartozó JS-kérés; nincs felületkövetkeztetés.")
-    lines += ['', 'Mit lehet látni a jelenlegi naplóból?']
+            lines.append(f"  {session['unknownJsRequests']} JS requests for unknown builds or scripts. No screen inferred.")
+    lines += ['', 'What can the current log show?']
     for item in report['coverage']:
         lines.append(f"- {item['action']}: {item['signal']}. {item['limit']}")
-    lines += ['', 'Korlátok:'] + ['- ' + limit for limit in report['limits']]
+    lines += ['', 'Limitations'] + ['- ' + limit for limit in report['limits']]
     return '\n'.join(lines) + '\n'
 
 
@@ -641,9 +641,9 @@ def main():
     parser.add_argument('--debug', action='store_true', help='Also read/render optional browser debug packets')
     args = parser.parse_args()
     if args.netcup == bool(args.log):
-        parser.error('Adj meg egy naplófájlt / stdin-t, vagy használd a --netcup kapcsolót.')
+        parser.error('Specify a log file, stdin or --netcup.')
     if not 1 <= args.max_lines <= 1000000 or args.gap_minutes < 1:
-        parser.error('--max-lines: 1..1000000; --gap-minutes: pozitív egész.')
+        parser.error('Use 1..1000000 for --max-lines and a positive integer for --gap-minutes.')
     ZoneInfo(args.timezone)
     catalog = Catalog(args.assets)
     stream = None
@@ -671,11 +671,11 @@ def main():
                     parsed.append(request)
         warnings = []
         if total >= args.max_lines:
-            warnings.append('A napló elérte a sorkorlátot; a kivonat hiányos lehet.')
+            warnings.append('The log reached the line limit. The report may be incomplete.')
         if ignored:
-            warnings.append(f'{ignored} sor nem értelmezhető access logként (pl. nginx error log).')
+            warnings.append(f'{ignored} lines could not be parsed as access log entries (for example, nginx errors).')
         if not args.assets:
-            warnings.append('Nincs build-katalógus: a service-worker előtöltés és a lazy felületek nem azonosíthatók.')
+            warnings.append('No build catalogue available. Service worker preloads and lazy-loaded screens cannot be identified.')
         report = {'assetBuildId': catalog.build_id, 'parsedRequests': len(parsed),
                   'automatedRequests': automated, 'warnings': warnings,
                   'sessions': analyze(parsed, catalog, args.gap_minutes),
@@ -696,5 +696,5 @@ if __name__ == '__main__':
         main()
     except (OSError, ValueError, KeyError, ImportError) as error:
         # Avoid echoing credential values, raw remote logs or arbitrary URLs.
-        print(f'Hiba ({type(error).__name__}): ellenőrizd a bemenetet, a build-katalógust és az SSH-hozzáférést.', file=sys.stderr)
+        print(f'Error ({type(error).__name__}): check the input, build catalogue and SSH access.', file=sys.stderr)
         sys.exit(1)

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """The public inventory excludes nested optional-module source and test roots."""
 from pathlib import Path
+import os
 import runpy
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 GENERATOR = Path(__file__).resolve().parents[1] / 'tools/render-routes.py'
@@ -11,6 +13,9 @@ GENERATOR = Path(__file__).resolve().parents[1] / 'tools/render-routes.py'
 
 class RouteInventoryTest(unittest.TestCase):
     def setUp(self):
+        env = patch.dict(os.environ, MYSCOUTEE_FRONTEND_DIR='')
+        env.start()
+        self.addCleanup(env.stop)
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
@@ -28,6 +33,16 @@ class RouteInventoryTest(unittest.TestCase):
         target = self.java / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text)
+
+    def test_uses_the_configured_frontend_submodule(self):
+        (self.root / '.gitmodules').write_text('[submodule "frontend"]\n    path = myscoutee-frontend\n')
+        (self.root / 'frontend').rename(self.root / 'myscoutee-frontend')
+        self.assertIn('"/entry" 1;', self.render())
+
+    def test_accepts_an_explicit_frontend_checkout(self):
+        (self.root / 'frontend').rename(self.root / 'web')
+        with patch.dict(os.environ, MYSCOUTEE_FRONTEND_DIR=str(self.root / 'web')):
+            self.assertIn('"/entry" 1;', self.render())
 
     def test_ignores_optional_transport_controllers_and_their_tests(self):
         self.source('com/example/PublicController.java', '''

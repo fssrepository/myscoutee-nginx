@@ -2,8 +2,10 @@
 """Build nginx's deployed path inventory from its existing public route owners."""
 import argparse
 import json
+import os
 from pathlib import Path
 import re
+import subprocess
 
 ROOT = Path(globals().get('PROJECT_ROOT', Path.cwd()))
 JAVA = ROOT / 'server/projects/profile/src/main/java'
@@ -58,7 +60,12 @@ def inventory():
                     escaped = escaped.replace(r'\*\*', '.*').replace(r'\*', '[^/]*')
                     routes.add('^' + escaped + '$')
     # Angular's actual entry routes; lazy admin child routes own that subtree.
-    angular = (ROOT / 'frontend/src/app/app.routes.ts').read_text()
+    frontend = os.environ.get('MYSCOUTEE_FRONTEND_DIR')
+    if not frontend and (ROOT / '.gitmodules').is_file():
+        frontend = subprocess.check_output(
+            ['git', 'config', '-f', '.gitmodules', 'submodule.frontend.path'],
+            cwd=ROOT, text=True).strip()
+    angular = (ROOT / (frontend or 'frontend') / 'src/app/app.routes.ts').read_text()
     for route in re.findall(r"\bpath:\s*'([^']*)'", angular):
         if route == '**':
             continue
@@ -71,7 +78,7 @@ def inventory():
     # files (their existing try_files rules still reject missing resources).
     routes.update([
         r'^/(?:index\.html|app-sw\.js|ngsw-worker\.js|safety-worker\.js|worker-basic\.min\.js|ngsw\.json|manifest\.webmanifest|app-version\.json|favicon\.ico|robots\.txt)$',
-        r'^/[A-Za-z0-9_-]+\.(?:js|css|map|wasm)$',
+        r'^/[A-Za-z0-9_.-]+\.(?:js|css|map|wasm)$',
         r'^/(?:assets|media)/[^\x00]*$',
         r'^/\.well-known/acme-challenge/[A-Za-z0-9_-]+$',
         r'^/(?:nginx-health|__landing-debug|api/runtime-status|api/runtime-status/events|api/health)$',

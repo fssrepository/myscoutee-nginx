@@ -52,7 +52,7 @@ class JourneyTests(unittest.TestCase):
 
     def setUp(self):
         self.catalog = MODULE.Catalog()
-        self.catalog.labels = {'/demo.js': 'Demóprofil-választó'}
+        self.catalog.labels = {'/demo.js': 'Demo profile selector'}
         self.catalog.precache = {'/'} | {f'/chunk-{n}.js' for n in range(30)}
         self.catalog.known = set(self.catalog.labels) | self.catalog.precache
 
@@ -68,7 +68,7 @@ class JourneyTests(unittest.TestCase):
         sessions = MODULE.analyze([request('/api/landing/articles?page=1&cursor=secret')], self.catalog)
         item = sessions[0]['events'][0]
         self.assertEqual(item['kind'], 'articles')
-        self.assertEqual(item['confidence'], 'valószínű')
+        self.assertEqual(item['confidence'], 'likely')
         self.assertIn('page=1', item['evidence'])
         self.assertNotIn('secret', json.dumps(sessions))
 
@@ -150,7 +150,7 @@ class JourneyTests(unittest.TestCase):
                   'warnings': [], 'sessions': sessions, 'coverage': [], 'limits': []}
         output = MODULE.render(report, 'Europe/Prague')
         self.assertIn('purpose=prerender', output)
-        self.assertIn('hidden óta 30000 ms', output)
+        self.assertIn('hidden for 30000 ms', output)
         self.assertIn('lifecycle pagehide', output)
         self.assertIn('ready=complete', output)
         self.assertNotIn('PRIVATE', output)
@@ -158,8 +158,8 @@ class JourneyTests(unittest.TestCase):
     def test_invalid_optional_lifecycle_does_not_discard_the_original_error_or_interaction_report(self):
         for page in [None, [], {'initial': 'PRIVATE'}, {'initial': 999999}]:
             self.assertIsNone(MODULE.safe_page(page, 10))
-        self.assertIn('prerender=ismeretlen', MODULE.page_state_label(1))
-        self.assertIn('userActivated=ismeretlen', MODULE.page_state_label(1))
+        self.assertIn('prerender=unknown', MODULE.page_state_label(1))
+        self.assertIn('userActivated=unknown', MODULE.page_state_label(1))
 
     def test_lifecycle_fields_and_samples_remain_bounded(self):
         page = {'initial': 1, 'state': 64, 'offsetMs': 100, 'hiddenForMs': 0, 'context': [0, 1],
@@ -186,7 +186,7 @@ class JourneyTests(unittest.TestCase):
     def test_isolated_lazy_component_is_possible_not_confirmed_click(self):
         sessions = MODULE.analyze([request('/demo.js')], self.catalog)
         self.assertEqual(kinds(sessions), ['lazy_surface'])
-        self.assertEqual(sessions[0]['events'][0]['confidence'], 'lehetséges')
+        self.assertEqual(sessions[0]['events'][0]['confidence'], 'possible')
 
     def test_unknown_chunk_from_another_build_has_no_surface_claim(self):
         sessions = MODULE.analyze([request('/chunk-OTHERBUILD.js')], self.catalog)
@@ -206,7 +206,7 @@ class JourneyTests(unittest.TestCase):
         sessions = MODULE.analyze([request('/', ua=IG), request('/', ua=CHROME, second=3)], self.catalog)
         handoffs = [item for session in sessions for item in session['events'] if item['kind'] == 'browser_handoff']
         self.assertEqual(len(handoffs), 1)
-        self.assertEqual(handoffs[0]['confidence'], 'lehetséges')
+        self.assertEqual(handoffs[0]['confidence'], 'possible')
 
     def test_external_asset_only_or_other_ip_is_not_handoff(self):
         sessions = MODULE.analyze([request('/', ua=IG), request('/demo.js', ua=CHROME, second=3),
@@ -215,8 +215,8 @@ class JourneyTests(unittest.TestCase):
 
     def test_failed_request_never_implies_success(self):
         sessions = MODULE.analyze([request('/api/auth/session/login', method='POST', status=401)], self.catalog)
-        self.assertIn('Sikertelen kérés', sessions[0]['events'][0]['description'])
-        self.assertEqual(sessions[0]['events'][0]['confidence'], 'megfigyelt')
+        self.assertIn('Request failed', sessions[0]['events'][0]['description'])
+        self.assertEqual(sessions[0]['events'][0]['confidence'], 'observed')
 
     def test_repeated_calls_keep_count_and_different_status(self):
         sessions = MODULE.analyze([request('/api/auth/me', second=0), request('/api/auth/me', second=2),
@@ -253,7 +253,7 @@ class JourneyTests(unittest.TestCase):
             (root / 'entry.js').write_text('selectors:[["app-entry-page"]]')
             catalog = MODULE.Catalog(root)
             self.assertEqual(catalog.initial, {'/main.js', '/shared.js'})
-            self.assertEqual(catalog.labels, {'/demo.js': 'Demóprofil-választó'})
+            self.assertEqual(catalog.labels, {'/demo.js': 'Demo profile selector'})
             self.assertEqual(catalog.precache, {'/', '/demo.js'})
 
 
