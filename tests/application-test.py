@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory(prefix='myscoutee-app-') as d:
   assert json.loads(get('/api/runtime-status')[1])['ready'] is False
   assert get('/api/auth/demo-users')[0]==502
   fixture_args=['docker','run','-d','--name',backend,'--network',network,'--memory=64m']
-  for host in ['profilemanagement','mongodb','mcp','payment-simulator']:fixture_args+=['--network-alias',host]
+  for host in ['server','mongodb','mcp','payment-simulator']:fixture_args+=['--network-alias',host]
   run(*fixture_args,'-v',d+':/fixture:ro','--entrypoint','nginx',image,'-c','/fixture/upstream.conf','-g','daemon off;')
   for i in range(150):
    if get('/api/auth/demo-users')[0]==200:break
@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory(prefix='myscoutee-app-') as d:
   else:raise AssertionError('API did not recover through runtime DNS without restarting nginx')
   for path,forwarded in [('/api/auth/demo-users?lang=hu','/auth/demo-users?lang=hu'),('/media/public?key=a%2Fb','/media/public?key=a%2Fb'),('/mcp','/mcp'),('/.well-known/oauth-authorization-server','/mcp/oauth/metadata')]:
    result=json.loads(get(path)[1]);assert result['path']==forwarded,(path,result)
-   if path.startswith('/.well-known/'):assert result['host']=='profilemanagement:8080',result
+   if path.startswith('/.well-known/'):assert result['host']=='server:8080',result
   response=get('/api/auth/eligibility?latitude=47.4979&longitude=19.0402');assert json.loads(response[1])['partitionKey']=='country:hu',response
   response=get('/api/auth/eligibility?latitude=48.8566&longitude=2.3522');assert json.loads(response[1])['eligible'] is False,response
   assert get('/api/auth/demo-users')[0] == 200

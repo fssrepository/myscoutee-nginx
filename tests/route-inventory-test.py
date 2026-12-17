@@ -19,7 +19,7 @@ class RouteInventoryTest(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
-        self.java = self.root / 'server/projects/profile/src/main/java'
+        self.java = self.root / 'server/app/java/src/main/java'
         self.java.mkdir(parents=True)
         angular = self.root / 'frontend/src/app/app.routes.ts'
         angular.parent.mkdir(parents=True)
@@ -33,6 +33,11 @@ class RouteInventoryTest(unittest.TestCase):
         target = self.java / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text)
+
+    def test_missing_java_checkout_cannot_produce_a_partial_public_map(self):
+        self.java.rmdir()
+        with self.assertRaisesRegex(ValueError, 'Missing application Java'):
+            self.render()
 
     def test_uses_the_configured_frontend_submodule(self):
         (self.root / '.gitmodules').write_text('[submodule "frontend"]\n    path = myscoutee-frontend\n')
