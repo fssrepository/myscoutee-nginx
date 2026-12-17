@@ -48,6 +48,7 @@ jobs:
           python3 tests/native-test.py
           python3 tests/route-inventory-test.py
           python3 -B -m unittest discover -s tools/traffic -p 'test_*.py'
+      - uses: fssrepository/myscoutee-ci/.github/actions/ghcr@0f6ecd6dcd11a786691ba5305d6ef76d8d0c68b1
       - name: Publish and verify image
         env:
           GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
@@ -55,7 +56,6 @@ jobs:
         run: |
           set -euo pipefail
           : "${GHCR_TOKEN:?Set GHCR_TOKEN in the ghcr-publish environment}"
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_REPOSITORY_OWNER" --password-stdin
           built_id="$(docker image inspect --format '{{.Id}}' "$NGINX_NATIVE_TEST_IMAGE")"
           nginx_version="$(docker run --rm --entrypoint nginx "$NGINX_NATIVE_TEST_IMAGE" -v 2>&1)"
           nginx_version="${nginx_version#nginx version: nginx/}"

@@ -8,12 +8,14 @@ import re
 import subprocess
 
 ROOT = Path(globals().get('PROJECT_ROOT', Path.cwd()))
-JAVA = ROOT / 'server/projects/profile/src/main/java'
+JAVA = ROOT / 'server/app/java/src/main/java'
 OUTPUT = ROOT / 'config/nginx/http/public-routes.map'
 MAPPING = re.compile(r'@(Request|Get|Post|Put|Delete|Patch)Mapping\b(?:\s*\(([^)]*)\))?', re.S)
 
 
 def inventory():
+    if not JAVA.is_dir():
+        raise ValueError(f'Missing application Java source directory: {JAVA}')
     # Optional transport modules have their own nested src/main and src/test
     # roots. They are excluded from the application's monolith source set.
     sources = {path: path.read_text() for path in JAVA.rglob('*.java')
