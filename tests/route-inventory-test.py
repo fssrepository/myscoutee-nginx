@@ -21,7 +21,7 @@ class RouteInventoryTest(unittest.TestCase):
         self.root = Path(self.directory.name)
         self.java = self.root / 'server/app/java/src/main/java'
         self.java.mkdir(parents=True)
-        angular = self.root / 'frontend/src/app/app.routes.ts'
+        angular = self.root / 'frontend/angular/src/app/app.routes.ts'
         angular.parent.mkdir(parents=True)
         angular.write_text("export const routes = [{ path: 'entry' }];")
         routing = self.root / 'config/nginx/http/routing.conf'
@@ -44,8 +44,15 @@ class RouteInventoryTest(unittest.TestCase):
         (self.root / 'frontend').rename(self.root / 'myscoutee-frontend')
         self.assertIn('"/entry" 1;', self.render())
 
+    def test_embedded_frontend_uses_packaged_routes(self):
+        workspace = self.root / 'frontend/angular'
+        base = workspace / 'node_modules/@fssrepository/myscoutee-base'
+        base.mkdir(parents=True)
+        (workspace / 'src').rename(base / 'src')
+        self.assertIn('"/entry" 1;', self.render())
+
     def test_accepts_an_explicit_frontend_checkout(self):
-        (self.root / 'frontend').rename(self.root / 'web')
+        (self.root / 'frontend/angular').rename(self.root / 'web')
         with patch.dict(os.environ, MYSCOUTEE_FRONTEND_DIR=str(self.root / 'web')):
             self.assertIn('"/entry" 1;', self.render())
 

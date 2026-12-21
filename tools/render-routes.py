@@ -67,7 +67,11 @@ def inventory():
         frontend = subprocess.check_output(
             ['git', 'config', '-f', '.gitmodules', 'submodule.frontend.path'],
             cwd=ROOT, text=True).strip()
-    angular = (ROOT / (frontend or 'frontend') / 'src/app/app.routes.ts').read_text()
+    workspace = ROOT / frontend if os.environ.get('MYSCOUTEE_FRONTEND_DIR') else ROOT / (frontend or 'frontend') / 'angular'
+    routes_file = workspace / 'src/app/app.routes.ts'
+    if not routes_file.is_file():
+        routes_file = workspace / 'node_modules/@fssrepository/myscoutee-base/src/app/app.routes.ts'
+    angular = routes_file.read_text()
     for route in re.findall(r"\bpath:\s*'([^']*)'", angular):
         if route == '**':
             continue

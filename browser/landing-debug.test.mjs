@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
-const frontend = process.env.MYSCOUTEE_FRONTEND_ROOT || resolve(import.meta.dirname, '../../myscoutee-backend/frontend');
+const frontend = process.env.MYSCOUTEE_FRONTEND_ROOT || resolve(import.meta.dirname, '../../myscoutee-backend/frontend/angular');
 const { JSDOM } = createRequire(resolve(frontend, 'package.json'))('jsdom');
 const html = readFileSync(resolve(frontend, 'src/index.html'), 'utf8');
 const recorder = new JSDOM(html).window.document.getElementById('myscoutee-landing-debug-recorder');

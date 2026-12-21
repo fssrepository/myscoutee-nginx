@@ -632,7 +632,7 @@ def main():
     parser.add_argument('--ssh-config', type=Path, default=ROOT / 'packaging/client-tools/netcup.local.env')
     parser.add_argument('--since', default='6h', help='Docker logs --since value (only with --netcup)')
     parser.add_argument('--max-lines', type=int, default=50000, help='Bound the input snapshot')
-    parser.add_argument('--assets', type=Path, help='Existing stamped production output, e.g. frontend/prod')
+    parser.add_argument('--assets', type=Path, help='Existing stamped production output, e.g. frontend/angular/prod')
     parser.add_argument('--client', action='append', default=[], help='Only this report IP hash; repeatable')
     parser.add_argument('--gap-minutes', type=int, default=30, help='Inactivity interval for a new session')
     parser.add_argument('--timezone', default='Europe/Prague')
