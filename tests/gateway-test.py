@@ -36,6 +36,13 @@ with tempfile.TemporaryDirectory(prefix='myscoutee-gateway-') as d:
   assert get('/')[2]['X-Content-Type-Options']=='nosniff'
   assert "form-action 'self'" in get('/')[2]['Content-Security-Policy']
   assert get('/')[2]['Server']=='nginx'
+  assert get('/')[2]['X-Frame-Options']=='DENY'
+  if '"/api/payment-methods" 1;' in route_map.read_text():
+   hosted=get('/api/payment-methods/hosted?key=test-sensitive-key')
+   assert hosted[0]==503 and hosted[2]['X-Frame-Options']=='SAMEORIGIN',hosted
+   assert "frame-ancestors 'self'" in hosted[2]['Content-Security-Policy']
+   assert get('/api/payment-methods/history')[2]['X-Frame-Options']=='DENY'
+   assert 'test-sensitive-key' not in run('docker','logs',name)
   missing=get('/.env');assert missing[0]==404
   assert missing[2]['Server']=='nginx' and b'nginx/' not in missing[1]
   assert get('/assets/diagnostics/landing.js')[0]==200
