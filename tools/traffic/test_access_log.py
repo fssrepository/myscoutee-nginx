@@ -18,10 +18,12 @@ IG = WV + ' Instagram 451.0 Android'
 CHROME = 'Mozilla/5.0 (Linux; Android 15; device) AppleWebKit/537.36 Chrome/155.0 Mobile Safari/537.36'
 
 
-def request(path='/', second=0, ua=IG, method='GET', status=200, ip='192.0.2.1'):
+def request(path='/', second=0, ua=IG, method='GET', status=200, ip='192.0.2.1', outcome='', campaigns=()):
     line = (f'{ip} - - [20/Oct/2026:07:23:{second:02d} +0200] '
             f'"{method} {path} HTTP/2.0" {status} 123 "-" "{ua}" "198.51.100.7"')
-    return MODULE.parse_line(line)
+    if outcome:
+        line += f' "{outcome}"'
+    return MODULE.parse_line(line, campaigns)
 
 
 def kinds(sessions):
@@ -29,6 +31,55 @@ def kinds(sessions):
 
 
 class JourneyTests(unittest.TestCase):
+    def test_scoped_article_campaign_and_first_activity(self):
+        rows = [request('/hu/work/articles/private-slug?utm_source=ig&utm_medium=paid&utm_campaign=work1&token=secret',
+                        campaigns={'work1'}),
+                request('/api/auth/session/login', 1, method='POST', outcome='new'),
+                request('/api/auth/me/profile-ext', 2, method='POST', outcome='completed'),
+                request('/api/groups/join', 3, method='POST'),
+                request('/api/groups/join', 4, method='POST')]
+        sessions = MODULE.analyze(rows, self.catalog)
+        report = MODULE.traffic_summary(sessions)
+        self.assertEqual(report['campaigns'], [dict(channel='instagram', medium='paid', campaign='work1',
+            visits=1, possibleHandoffs=0, demoLogins=0, returningLogins=0, registrations=1, completed=1, activated=1)])
+        self.assertIn('instagram | paid | work1', MODULE.render_summary(report))
+        for value in ('private-slug','secret','192.0.2.1'):
+            self.assertNotIn(value, json.dumps([sessions,report]))
+
+    def test_demo_returning_failed_and_unclassified_do_not_convert(self):
+        rows = [request('/en/dating?utm_source=google&utm_medium=organic&utm_campaign=secret'),
+                request('/api/auth/session/login', 1, method='POST', outcome='new', status=409),
+                request('/api/auth/session/login', 2, method='POST', outcome='demo'),
+                request('/api/auth/session/login', 3, method='POST', outcome='returning'),
+                request('/api/auth/session/login', 4, method='POST'),
+                request('/api/auth/me/profile', 5, method='POST', outcome='completed'),
+                request('/api/user-rates/sync', 6, method='POST')]
+        row = MODULE.traffic_summary(MODULE.analyze(rows,self.catalog))['campaigns'][0]
+        self.assertEqual((row['channel'],row['medium'],row['campaign']),('google','organic','unassigned'))
+        self.assertEqual((row['demoLogins'],row['returningLogins']), (1,1))
+        self.assertEqual((row['registrations'],row['completed'],row['activated']), (0,0,0))
+
+    def test_only_a_recorded_rating_in_the_new_session_counts(self):
+        rows = [request('/en/dating'),
+                request('/api/auth/session/login', 1, method='POST', outcome='new'),
+                request('/api/auth/me/profile', 2, method='POST', outcome='completed'),
+                request('/api/user-rates/sync', 3, method='POST')]
+        rated = request('/api/user-rates/sync', 5, method='POST', outcome='rated')
+        login = request('/api/auth/session/login', 4, method='POST')
+        for extra, expected in (([], 0), ([rated], 1), ([login, rated], 0)):
+            report = MODULE.traffic_summary(MODULE.analyze(rows + extra, self.catalog))
+            self.assertEqual(report['campaigns'][0]['activated'], expected)
+
+    def test_campaign_handoff_and_failed_activity(self):
+        path = '/es/community?utm_source=fb&utm_medium=cpc&utm_campaign=test'
+        rows = [request(path,campaigns={'test'}),request(path,1,ua=CHROME,campaigns={'test'}),
+                request('/api/auth/session/login', 2, ua=CHROME,method='POST', outcome='new'),
+                request('/api/groups/join', 3, ua=CHROME,method='POST'),
+                request('/api/auth/me/profile', 4, ua=CHROME,method='POST',outcome='completed'),
+                request('/api/user-rates/sync', 5, ua=CHROME,method='POST',status=401)]
+        row = MODULE.traffic_summary(MODULE.analyze(rows,self.catalog))['campaigns'][0]
+        self.assertEqual((row['visits'],row['possibleHandoffs'],row['completed'],row['activated']),(2,1,1,0))
+
     def test_access_only_summary_distinguishes_paid_visits_and_followup_without_debug(self):
         rows = [request('/?utm_source=ig&utm_medium=paid&utm_campaign=SECRET'),
                 request('/api/landing/content', second=1), request('/app-sw.js', second=2),

@@ -213,6 +213,10 @@ class Request:
     ua: str
     params: dict
     traffic_source: str = 'direct_or_unknown'
+    channel: str = 'direct_or_unknown'
+    medium: str = 'unknown'
+    campaign: str = 'unassigned'
+    outcome: str = ''
 
     @property
     def client(self):
@@ -226,7 +230,13 @@ class Request:
         return self.ua.split(' Instagram ', 1)[0].split(' [FB', 1)[0]
 
 
-def parse_line(line):
+def page_label(path):
+    if re.fullmatch(r'/(en|hu|de|es)/(dating|work|community)(/articles/[^/]+)?/?', path):
+        return 'Article' if '/articles/' in path else 'Landing page'
+    return SAFE_ROUTES.get(path)
+
+
+def parse_line(line, campaigns=()):
     match = LOG_PATTERN.match(line)
     if not match:
         return None
@@ -249,6 +259,21 @@ def parse_line(line):
                                         else 'other_paid' if source and paid else 'other_campaign' if source
                                         else 'meta_referral' if meta_referrer else 'meta_browser' if
                                         re.search(r'Instagram|FBAN|FBAV', value['ua']) else 'direct_or_unknown')
+        channel = {'fb': 'facebook', 'ig': 'instagram'}.get(source, source)
+        if not source:
+            for host in ('instagram.com', 'facebook.com', 'google.com', 'bing.com', 'chatgpt.com'):
+                if referer_host == host or referer_host.endswith('.' + host):
+                    channel = host.split('.')[0]
+                    break
+        if channel not in {'google', 'bing', 'facebook', 'instagram', 'meta', 'chatgpt', 'google_play'}:
+            channel = 'other' if source or referer_host else 'direct_or_unknown'
+        acquisition = ('paid' if paid else 'organic' if medium in {'organic', 'organic_social', 'social', 'seo'}
+                       or (not source and channel in {'google','bing','chatgpt'}) else 'referral'
+                       if not source and referer_host else 'unknown')
+        campaign = params.get('utm_campaign', [''])[0]
+        if not campaign or campaign not in campaigns:
+            campaign = 'unassigned'
+        outcome = re.fullmatch(r' "[^"]*" "(new|returning|demo|completed|rated)"', line[match.end():].rstrip())
         if target.path == '/__landing-debug':
             debug = safe_debug(params.get('d', [''])[0])
             if debug:
@@ -259,7 +284,8 @@ def parse_line(line):
                 safe_params[key] = int(item)
         return Request(datetime.strptime(value['time'], '%d/%b/%Y:%H:%M:%S %z'),
                        value['ip'], value['method'], target.path,
-                       int(value['status']), value['ua'], safe_params, traffic_source)
+                       int(value['status']), value['ua'], safe_params, traffic_source,
+                       channel, acquisition, campaign, outcome[1] if outcome else '')
     except (ValueError, OverflowError):
         return None
 
@@ -361,6 +387,14 @@ def api_event(request):
         ('POST', '/api/game-cards/query'): ('game', 'likely', 'Game card request, probably loading or refreshing the game screen.'),
     }
     rule = rules.get(key)
+    if 200 <= request.status < 300 and request.method == 'POST':
+        if request.path == '/api/auth/session/login' and request.outcome in {'new', 'returning', 'demo'}:
+            rule = (request.outcome, 'observed', 'Accepted session: ' + request.outcome)
+        elif request.path in {'/api/auth/me/profile', '/api/auth/me/profile-ext'} and request.outcome == 'completed':
+            rule = ('completed', 'observed', 'Profile onboarding completed.')
+        elif (request.path == '/api/user-rates/sync' and request.outcome == 'rated'
+              or request.path in {'/api/activities/events/join', '/api/groups/join'}):
+            rule = ('activity', 'observed', 'Successful rating or join request.')
     if not rule and request.method == 'GET' and request.path in {
             '/api/help/active', '/api/privacy/active', '/api/terms/active', '/api/explanation/active'}:
         rule = ('document', 'possible', 'Document or guide request, possibly an automatic preload. It cannot identify a specific button.')
@@ -424,9 +458,10 @@ def analyze(requests, catalog, gap_minutes=30):
                 if api:
                     events.append(api)
                 elif row.method == 'GET' and 200 <= row.status < 400:
-                    if row.path in SAFE_ROUTES and not in_precache(row):
+                    if page_label(row.path) and not in_precache(row):
                         events.append(event(row, 'page', 'possible',
-                                    f'HTML request for {SAFE_ROUTES[row.path]}. Possible navigation, reload or background fetch.'))
+                                    f'HTML request for {page_label(row.path)}. Possible navigation, reload or background fetch.',
+                                    f'GET {row.path if row.path in SAFE_ROUTES else page_label(row.path)} → {row.status}'))
                     elif row.path in catalog.labels and row.path not in catalog.initial and not in_precache(row) and row.path not in seen_lazy:
                         seen_lazy.add(row.path)
                         events.append(event(row, 'lazy_surface', 'possible',
@@ -435,7 +470,7 @@ def analyze(requests, catalog, gap_minutes=30):
             # embedded-browser request on this IP. A bare WebView worker UA
             # is never a native browser. Matching IPs do not establish identity.
             for row in rows:
-                if (not external_browser(row.ua) or row.path not in SAFE_ROUTES
+                if (not external_browser(row.ua) or not page_label(row.path)
                         or row.method != 'GET' or not 200 <= row.status < 300
                         or in_precache(row)):
                     continue
@@ -457,7 +492,12 @@ def analyze(requests, catalog, gap_minutes=30):
                 else:
                     compact.append(item)
                     recent[key] = item
+            entry = next((row for row in rows if page_label(row.path) and not in_precache(row)
+                          and row.method == 'GET' and 200 <= row.status < 300), None)
             sessions.append({'client': client,
+                             'channel': entry.channel if entry else 'direct_or_unknown',
+                             'medium': entry.medium if entry else 'unknown',
+                             'campaign': entry.campaign if entry else 'unassigned',
                              'trafficSource': next((row.traffic_source for row in rows
                                                     if row.traffic_source in {'meta_paid', 'meta_campaign', 'other_paid', 'other_campaign'}),
                                                    next((row.traffic_source for row in rows
@@ -474,6 +514,7 @@ def analyze(requests, catalog, gap_minutes=30):
 def traffic_summary(sessions):
     """Access-log metrics; optional debug evidence never defines engagement."""
     groups = {}
+    campaigns = {}
     for session in sessions:
         source = session.get('trafficSource', 'direct_or_unknown')
         group = groups.setdefault(source, dict(sessions=0, htmlResponses=0, applicationRequests=0,
@@ -481,17 +522,36 @@ def traffic_summary(sessions):
         group['sessions'] += 1
         events = session['events']
         kinds = {item['kind'] for item in events}
-        html = any(item['kind'] == 'page' for item in events)
+        if kinds & {'new','returning','demo'}:
+            kinds.add('login')
+        html = 'page' in kinds
+        if html:
+            key = (session['channel'], session['medium'], session['campaign'])
+            counts = campaigns.setdefault(key, dict(channel=key[0], medium=key[1], campaign=key[2],
+                visits=0, possibleHandoffs=0, demoLogins=0, returningLogins=0, registrations=0, completed=0, activated=0))
+            counts['visits'] += 1
+            counts['possibleHandoffs'] += int('browser_handoff' in kinds)
+            counts['demoLogins'] += int('demo' in kinds)
+            counts['returningLogins'] += int('returning' in kinds)
+            stage = 0
+            for item in events:
+                if item['kind'] in {'login', 'logout', 'returning', 'demo'}:
+                    stage = 0
+                elif stage < 3 and item['kind'] == ('new', 'completed', 'activity')[stage]:
+                    stage += 1
+                    counts[('registrations', 'completed', 'activated')[stage - 1]] += 1
+                    if stage == 3:
+                        break
         group['htmlResponses'] += int(html)
-        group['applicationRequests'] += int(bool(kinds & {'background', 'eligibility', 'demo_selector', 'login', 'articles', 'profile', 'game', 'session'}))
-        active = bool(kinds & {'demo_selector', 'login', 'articles', 'profile', 'game', 'consent', 'logout'}) or any(
-            item['kind'] == 'page' and not any(route in item['evidence'] for route in ['GET / →', 'GET /entry →', 'GET /index.html →'])
+        group['applicationRequests'] += int(bool(kinds & {'new', 'demo', 'returning', 'completed', 'activity', 'background', 'eligibility', 'demo_selector', 'login', 'articles', 'profile', 'game', 'session'}))
+        active = bool(kinds & {'new', 'demo', 'returning', 'completed', 'activity', 'demo_selector', 'login', 'articles', 'profile', 'game', 'consent', 'logout'}) or any(
+            item['kind'] == 'page' and not any(route in item['evidence'] for route in ['GET / →', 'GET /entry →', 'GET /index.html →', 'GET Landing page →'])
             for item in events)
         group['furtherActivity'] += int(active)
         group['noFurtherActivity'] += int(not active)
         for column, kind in [('demo', 'demo_selector'), ('login', 'login'), ('articles', 'articles'), ('debugSessions', 'landing_debug')]:
-            group[column] += int(kind in kinds)
-    return {'sources': groups, 'sessions': len(sessions),
+            group[column] += int(kind in kinds or (kind == 'login' and bool(kinds & {'new', 'demo', 'returning'})))
+    return {'sources': groups, 'campaigns': list(campaigns.values()), 'sessions': len(sessions),
             'noFurtherActivity': sum(row['noFurtherActivity'] for row in groups.values()),
             'furtherActivity': sum(row['furtherActivity'] for row in groups.values()),
             'basis': 'access_log', 'note': 'A lack of further requests does not rule out clicks. Background downloads and debug reports are excluded from activity.'}
@@ -503,6 +563,9 @@ def render_summary(summary):
              'Source | groups | HTML signal | application requests | further activity | no further signal | demo | login requests | article list']
     for source, values in sorted(summary['sources'].items()):
         lines.append(source + ' | ' + ' | '.join(str(values[key]) for key in ['sessions', 'htmlResponses', 'applicationRequests', 'furtherActivity', 'noFurtherActivity', 'demo', 'login', 'articles']))
+    lines.append('Channel | medium | campaign | visits | possible handoffs | demo | returning | new | completed | activated')
+    for row in summary['campaigns']:
+        lines.append(' | '.join(str(value) for value in row.values()))
     return '\n'.join(lines + [summary['note']]) + '\n'
 
 
@@ -639,7 +702,10 @@ def main():
     parser.add_argument('--format', choices=['text', 'json'], default='text')
     parser.add_argument('--summary', action='store_true', help='Only the short access-log statistics')
     parser.add_argument('--debug', action='store_true', help='Also read/render optional browser debug packets')
+    parser.add_argument('--campaign', action='append', default=[], help='Approved non-personal utm_campaign code (repeatable)')
     args = parser.parse_args()
+    if any(not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,47}', code) for code in args.campaign):
+        parser.error('Use short lowercase campaign codes')
     if args.netcup == bool(args.log):
         parser.error('Specify a log file, stdin or --netcup.')
     if not 1 <= args.max_lines <= 1000000 or args.gap_minutes < 1:
@@ -661,7 +727,7 @@ def main():
             total += 1
             if total > args.max_lines:
                 break
-            request = parse_line(line)
+            request = parse_line(line, args.campaign)
             if not request:
                 ignored += 1
             elif AUTOMATION.search(request.ua) or 'Mozilla/' not in request.ua:
